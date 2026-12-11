@@ -17,7 +17,14 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   **/etc entra INTEIRO da raiz escolhida, com MÁSCARAS** (shadow/sudoers/ssh/… zerados; passwd/
   group sintéticos nos DOIS modos) — `prep.sh` NÃO binda nada de /etc (só /opt/kotlin, /opt/mdyalog,
   /var/lib/ghc); ver SANDBOX.md. Antes de prova hostil, rode **`stress-cage.sh`** num juiz real
-  (ver `SANDBOX.md` §Hardening).
+  (ver `SANDBOX.md` §Hardening). **`-b` de caminho que a ROOTFS não tem** (08/12/2026; `~/rootfs-extras` do juiz, os
+  `compiladores#*-sas`: "Can't mkdir parents … Read-only file system"): `cage_extra_mounts` põe `--tmpfs` no ancestral mais
+  fundo que a rootfs tem, DEVOLVE o que ela tinha ali (`--ro-bind`/`--symlink` por entrada — a `ubuntu:24.04` traz
+  `/home/ubuntu`; o tmpfs nunca esconde nada) e fecha com `--remount-ro`; fora disso (raiz, symlink, ilegível, nome com
+  espaço/curinga, > `CAGE_EXTRA_MAX`, e o que a jaula já monta: /tmp /var/tmp /run /proc /dev) avisa e não mexe. Sem
+  `CAGE_ROOT` ou com o caminho na rootfs, o argv é o de sempre byte a byte. `Can't find source path` = camada não
+  provisionada no HOST (nada a ver com isto). Testes: `test-cage-extras.sh` (bwrap falso; `CAGE_LIB_ONLY=1` sourceia só
+  a função) e, num juiz, `test-cage-extras-real.sh` (bwrap de verdade).
 - `build-and-test.sh <lang> <sol> <pkg> [y]` — compila + roda contra os testes; o veredicto é a
   **última linha** da saída (`FINALRESP`, ex.: `Accepted,100p` — nome + score embutido). Usa
   `lang/<lang>/run.sh` (um por linguagem, mesmo contrato). Além do stdout, grava `report.env`
@@ -151,7 +158,11 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `interativo-sem-secao-interacao` (há `scripts/arbitro.*`) e `secao-interacao-sem-arbitro`. Variantes acentuadas à
   mão no regex (`RX_INT`): a imagem roda em POSIX. Teste: `test-statement-sections.sh` (`make test-sections`). Cada
   tradução ganha `html_builds_<lang>`/`secao_*_<lang>` HARD e o aviso soft `nota-sem-traducao(<sample>,<lang>)`.
-  Avisos *soft* em `render_warnings` (ex.: exemplo embutido no texto).
+  Avisos *soft* em `render_warnings` (ex.: exemplo embutido no texto). O par de testes (`tests_paired`) aceita a
+  entrada em DIRETÓRIO (`tests/input/<nome>/` + `tests/output/<nome>`, lido pelo `run.sh` do pacote — PDDL/SAS,
+  08/12/2026): confere com `-e`, e o `gen-problem-json.sh` conta o diretório em `tests` (antes: "sem par: out:<nome>"
+  e 0 testes). O juiz (`for INPUT in tests/input/*`) e o `tl-checksum.sh` (`find -type f`) sempre os viram. Teste:
+  `make test-dir-tests`.
   Se passar, chama `gen-problem-json.sh`.
 - **Transporte de `scripts/`**: o `moj push`/`clone` fazem round-trip COMPLETO da correção
   especial (conteúdo+`+x`+symlinks, campo `scripts_files` da API) — `moj upload <id> <dir>`
