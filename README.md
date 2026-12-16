@@ -196,8 +196,10 @@ EOF
 ```
 
 Ponha uma solução `good` **em cada linguagem que você quer liberar para o aluno**. O tempo-limite é
-calibrado por linguagem, e linguagem sem solução `good` aceita não ganha tempo-limite, ou seja, o
-aluno não consegue usá-la.
+calibrado por linguagem, e linguagem sem solução `good` aceita não ganha tempo-limite próprio: o aluno
+ainda envia nela, mas o `build-and-test.sh` a julga pelo `TL[default]`, que o `calibreitor.sh` grava como o
+MENOR entre as linguagens calibradas (com `TLUNIFIED=y`, o único) — TLE injusto para a linguagem mais
+lenta. Detalhes: `cdmoj/docs/PACOTE.md`.
 
 ### Passo 6: escrever o `conf`
 
@@ -880,7 +882,9 @@ O **estreito** cobre *o que pode mudar o tempo de execução ou o veredicto*: o 
 **menos** `scripts/validator.cpp` (o validador de entrada não julga solução; ele entra só na versão do
 pacote, abaixo).
 Em `tests/output`, arquivo **vazio conta como ausente** — sem isso um problema interativo (que não
-tem saída esperada) pedia recalibração para sempre.
+tem saída esperada) pedia recalibração para sempre. O juiz faz a mesma conta: saída esperada ausente é
+comparada como vazia (com um aviso no `run-trace.log`), nunca Judge Error. O validador continua
+reprovando teste sem par.
 Não cobre o enunciado, as tags nem o autor.
 
 É por isso que **corrigir um typo no enunciado não força recalibração**, mas trocar um teste (entrada
@@ -999,6 +1003,11 @@ As 17 linguagens de hoje: `apl`, `c`, `cpp`, `cs`, `go`, `hs`, `java`, `js`, `kt
 > **Python é uma linguagem só: `py`**, rodada com **pypy3**. As extensões `.py2` e `.py3` são
 > **legadas**: o julgador as normaliza para `py` sozinho. O `lang/py/compile.sh` faz uma checagem de
 > sintaxe, então erro de sintaxe em Python vira **Compilation Error**, e não Runtime Error.
+
+> **SPIM só recebe ASCII.** O `spim` 8.0 da rootfs (pacote do Ubuntu 24.04) trava com qualquer acento em
+> UTF-8 no fonte, em comentário ou em string, em qualquer locale. O `build-and-test.sh` troca cada byte fora do
+> ASCII da cópia de trabalho por `?` e avisa no `run-trace.log`. Um acento num comentário deixa de travar; uma
+> string acentuada sai com `?`, e a saída fica errada em vez de estourar o tempo. O arquivo do aluno não muda.
 
 > **C++ é uma linguagem só: `cpp`**, com quatro extensões: `.cpp`, `.cc`, `.cxx` e `.c++`. A tabela
 > extensão → linguagem tem uma fonte só: `lang-canon.sh`. O `build-and-test.sh` copia o arquivo
