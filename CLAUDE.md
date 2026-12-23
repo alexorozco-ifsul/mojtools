@@ -25,6 +25,15 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `CAGE_ROOT` ou com o caminho na rootfs, o argv é o de sempre byte a byte. `Can't find source path` = camada não
   provisionada no HOST (nada a ver com isto). Testes: `test-cage-extras.sh` (bwrap falso; `CAGE_LIB_ONLY=1` sourceia só
   a função) e, num juiz, `test-cage-extras-real.sh` (bwrap de verdade).
+  **Sem core dump na jaula (19/12/2026; achado da sessão do artigo científico na pesquisa de TL):** `RLIMIT_CORE` = 1
+  BYTE, mole e duro (`prlimit --pid $BASHPID --core=1:1` no subshell do exec, ao lado do `-f`/`-t`). Com o core_pattern
+  do host em pipe o kernel chama o tratador mesmo com limite 0 (medido no dev; nos juízes, inferido de sonda), o crash
+  levava ~0,18 s de parede nos juízes e, com TL de
+  parede < ~0,16 s, todo segfault/abort/SIGFPE saía TLE (o `_verdict_for` confere o tempo ANTES do sinal — ordem MANTIDA
+  de propósito: quem passa do TL e depois crasha segue TLE). 1 é o valor especial do kernel (o pipe aborta; o padrão de
+  arquivo não grava); o `ulimit -c` do bash conta blocos de 1024, daí o prlimit. Sem prlimit ou com o limite DURO do
+  agente já 0: `ulimit -c 0` + aviso no stderr. Testes: `test-cage-core.sh` (cage-run real, bwrap falso) e o caso 7 do
+  `stress-cage.sh` (num juiz).
 - `build-and-test.sh <lang> <sol> <pkg> [y]` — compila + roda contra os testes; o veredicto é a
   **última linha** da saída (`FINALRESP`, ex.: `Accepted,100p` — nome + score embutido). Usa
   `lang/<lang>/run.sh` (um por linguagem, mesmo contrato). Além do stdout, grava `report.env`
@@ -71,6 +80,20 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   tolerância: azul (≤ TL), amarelo (acima do TL e não-TLE = passou pela tolerância, `TL_DRIFT` do
   `report.env`), cor de TLE (estourou) — nunca o vermelho do WA (um AC na tolerância saía vermelho, relato do
   Daniel Saad 24/09/2026). Teste: `cdmoj/server/test/smoke-report-timing.sh`.
+- **Saída do programa × saída esperada no `report.html` (17/12/2026; pedido do Daniel Saad: com checker o log só
+  trazia a mensagem dele).** O `build-and-test.sh` grava `COMPARE_KIND` no `report.env` (`diff` = o `lang/compare.sh`
+  ou cópia dele · `checker` = o stub da testlib ou `scripts/checker.cpp` · `interactive` = `scripts/arbitro*` ou o stub
+  do interativo · `custom` = compare próprio). O `gen-report.sh` titula o painel do `-log.compare` por ele (Diff /
+  Mensagem do corretor / Mensagem do árbitro / Saída da comparação; mensagem em `prefile`, nunca no `difffmt`, que
+  pinta linha que começa com `- + < >`) e, em teste que FALHOU e rodou (existe `-team_output`), põe os blocos
+  recolhidos "Saída do programa" (vazia = "(vazia)") e "Saída esperada" — esta SÓ com `-log.compare` (onde o diff
+  padrão já a mostra; em TLE/RE o compare não roda; no MLE roda). Interativo fica de fora (o `team_output` é a linha do árbitro).
+  Tetos próprios: `REPORT_OUT_MAX_BYTES` 16 KB, `REPORT_OUT_MAX_LINES` 100, `REPORT_OUT_MAX_TESTS` 20 testes. Sem
+  `COMPARE_KIND` (report.env antigo) = o painel Diff de sempre, com as saídas. **O `.org` só leva UTF-8 válido**: `tr -d
+  '\000'` + `iconv -c` (com sonda; sem iconv, só o tr) logo antes do pandoc — um byte inválido em QUALQUER bloco fazia
+  o pandoc ler o arquivo inteiro como latin1 (todo acento do report virava "SaÃ­da"; bug antigo, via stderr). Mesmo
+  portão do log de sempre (`SHOWLOG`), nada no servidor. Teste: `test-report-outputs.sh` (`make test-report-outputs`;
+  checker e interativo pelos instaladores de verdade, bridge falsa, e o caminho sem pandoc).
 - **Saída esperada AUSENTE = VAZIA** no `build-and-test.sh` (16/12/2026): o compare recebe um arquivo regular vazio
   (`$workdirbase/.expected-empty`, aviso no run-trace) — a MESMA equivalência do `tl-checksum.sh` (`-size +0c` em
   `tests/output`). Antes dava Judge Error (compare 43) e o juiz com o pacote sem o arquivo no cache não via o conserto
@@ -423,7 +446,7 @@ o piso de 1 s é da revisão de 10/11: com TL de 0,0335 s o múltiplo sozinho n�
   inteiro em nenhum dos dois.
 
 - **Tetos de tamanho (2026-09-16)**: `gen-report.sh` `REPORT_MAX_BYTES` (64 KB por bloco — antes o corte
-  era só por linhas e havia report de 17 MB); `statement-langs.sh` `STMT_SAMPLE_MAX_BYTES` (256 KB no HTML,
+  era só por linhas e havia report de 17 MB; as saídas do programa/esperada têm os `REPORT_OUT_MAX_*`, acima); `statement-langs.sh` `STMT_SAMPLE_MAX_BYTES` (256 KB no HTML,
   aviso `stmt_label truncated` DEPOIS do `</pre>` — o botão Copiar da web casa `h3+pre`) e
   `STMT_SAMPLE_JSON_MAX_BYTES` (4 MB; acima = `too_big` sem bytes). `gen-problem-json.sh` publica por
   HARDLINK (`ln -f`) do json privado. Teste: `cdmoj/server/test/smoke-report-caps.sh`.
